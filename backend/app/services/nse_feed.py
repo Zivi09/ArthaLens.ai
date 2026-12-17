@@ -512,6 +512,89 @@ def _safe_float(val: Any, default: float | None = None) -> float | None:
         return default
 
 
+_EQUIBLES_BASE_URL = "https://api.equibles.com/v1"
+_EQUIBLES_TIMEOUT_SECONDS = 5.0
+
+
+def _fetch_equibles_snapshot(ticker: str) -> StockSnapshot | None:
+    """Fetch live stock price history from Equibles API when EQUIBLES_API_KEY is set."""
+    api_key = os.getenv("EQUIBLES_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    import httpx
+
+    symbol = ticker.strip().upper()
+    headers = {"Authorization": f"Bearer {api_key}"}
+    try:
+        resp = httpx.get(
+            f"{_EQUIBLES_BASE_URL}/stocks/{symbol}/prices",
+            params={"limit": 90},
+            headers=headers,
+            timeout=_EQUIBLES_TIMEOUT_SECONDS,
+        )
+        if resp.status_code != 200:
+            return None
+        payload = resp.json()
+        bars = payload.get("data") or []
+        closes = [
+            float(bar["close"])
+            for bar in bars
+            if isinstance(bar, dict) and bar.get("close") is not None
+        ]
+        if len(closes) < 5:
+            return None
+    except Exception:
+        return None
+
+    stock_meta = SUPPORTED_STOCKS.get(ticker, {})
+    baseline = _baseline_for_ticker(ticker)
+
+    current_price = closes[-1]
+    prev_1d = closes[-2]
+    idx_1m = max(0, len(closes) - 22)
+    idx_3m = max(0, len(closes) - 64)
+
+    change_pct_1d = ((current_price / prev_1d) - 1.0) * 100.0 if prev_1d else 0.0
+    change_pct_1m = ((current_price / closes[idx_1m]) - 1.0) * 100.0 if closes[idx_1m] else 0.0
+    change_pct_3m = ((current_price / closes[idx_3m]) - 1.0) * 100.0 if closes[idx_3m] else 0.0
+
+    daily_returns = [
+        (closes[i] / closes[i - 1]) - 1.0
+        for i in range(1, len(closes))
+        if closes[i - 1]
+    ]
+    recent = daily_returns[-30:]
+    if len(recent) >= 5:
+        mean_r = sum(recent) / len(recent)
+        var_r = sum((r - mean_r) ** 2 for r in recent) / (len(recent) - 1)
+        vol_30d_ann = math.sqrt(var_r) * math.sqrt(252.0) * 100.0
+    else:
+        vol_30d_ann = float(baseline["volatility_30d_ann"])
+
+    return StockSnapshot(
+        ticker=ticker,
+        company_name=stock_meta.get("company_name", ticker.replace(".NS", "")),
+        sector=stock_meta.get("sector", "Indian Equities"),
+        current_price=round(current_price, 2),
+        currency="INR" if ticker.endswith(".NS") else "USD",
+        change_pct_1d=round(change_pct_1d, 2),
+        change_pct_1m=round(change_pct_1m, 2),
+        change_pct_3m=round(change_pct_3m, 2),
+        market_cap_cr=float(baseline["market_cap_cr"]),
+        pe_ratio=float(baseline["pe_ratio"]),
+        pb_ratio=float(baseline["pb_ratio"]),
+        dividend_yield=float(baseline["dividend_yield"]),
+        beta=float(baseline["beta"]),
+        volatility_30d_ann=round(vol_30d_ann, 2),
+        benchmark_ticker="^NSEI",
+        benchmark_change_1m=float(baseline["benchmark_change_1m"]),
+        data_source="Equibles API",
+        as_of=datetime.now(timezone.utc).isoformat(),
+        is_live=True,
+    )
+
+
 def _compute_live_snapshot(ticker: str) -> StockSnapshot:
     """Fetch live NSE and NIFTY 50 market series via yfinance."""
     import yfinance as yf  # Local import for optional/lazy dependency resilience
@@ -690,15 +773,16 @@ def fetch_stock_snapshot(ticker: str, force_refresh: bool = False) -> tuple[Stoc
             if (now - cached_at) < _CACHE_TTL_SECONDS:
                 return cached_snap, 1
 
-    snapshot: StockSnapshot
-    executor = ThreadPoolExecutor(max_workers=1)
-    future = executor.submit(_compute_live_snapshot, norm_ticker)
-    try:
-        snapshot = future.result(timeout=_YFINANCE_TIMEOUT_SECONDS)
-    except (FuturesTimeoutError, Exception):
-        snapshot = _build_fallback_snapshot(norm_ticker)
-    finally:
-        executor.shutdown(wait=False, cancel_futures=True)
+    snapshot: StockSnapshot | None = _fetch_equibles_snapshot(norm_ticker)
+    if snapshot is None:
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(_compute_live_snapshot, norm_ticker)
+        try:
+            snapshot = future.result(timeout=_YFINANCE_TIMEOUT_SECONDS)
+        except (FuturesTimeoutError, Exception):
+            snapshot = _build_fallback_snapshot(norm_ticker)
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
 
     with _SNAPSHOT_LOCK:
         _SNAPSHOT_CACHE[norm_ticker] = (time.monotonic(), snapshot)

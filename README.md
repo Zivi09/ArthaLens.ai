@@ -81,6 +81,7 @@
 3. **NSE/BSE Corporate Disclosures & RBI MPC Policy Bulletins**: Structured quarterly financial disclosures and macro policy announcements indexed into character-offset passages.
 4. **Google Gemini API (`google-genai`, `gemini-2.5-flash`)**: Optional LLM synthesis for multi-agent debate narrative and beginner-friendly English/Hindi summaries (system automatically falls back to deterministic, corpus-grounded synthesis when `GEMINI_API_KEY` is unset).
 5. **Optional Upstox Developer API**: Documented in `.env.example` for personal-use live quotes if desired.
+6. [Equibles](https://equibles.com): stock market data API
 
 > **AI Coding Assistant Disclosure (Rule 4.1)**: Built with assistance from Antigravity (Google Deepmind AI coding assistant) for architecture, code generation, and automated verification testing.
 
