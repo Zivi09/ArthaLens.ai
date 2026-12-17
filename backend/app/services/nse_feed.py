@@ -544,6 +544,8 @@ def _fetch_equibles_snapshot(ticker: str) -> StockSnapshot | None:
         ]
         if len(closes) < 5:
             return None
+        if len(bars) >= 2 and str(bars[0].get("date", "")) > str(bars[-1].get("date", "")):
+            closes.reverse()
     except Exception:
         return None
 
