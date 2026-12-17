@@ -76,12 +76,12 @@
 
 ## Data Sources & APIs Used (Handbook Section 2.4 & Rule 4.1 Disclosure)
 
-1. **`yfinance` (Yahoo Finance NSE Data)**: Live/delayed NSE equity quotes (`.NS` suffix such as `RELIANCE.NS`, `TCS.NS`, `HDFCBANK.NS`, `INFY.NS`, `ICICIBANK.NS`, `ITC.NS`, `SUNPHARMA.NS`, `TATAMOTORS.NS`) and NIFTY 50 benchmark (`^NSEI`), with 300-second TTL caching and calibrated offline fallback.
-2. **Tier-1 Financial News RSS**: Economic Times / Google News India business RSS feeds (read-only, cited per article URL & timestamp).
-3. **NSE/BSE Corporate Disclosures & RBI MPC Policy Bulletins**: Structured quarterly financial disclosures and macro policy announcements indexed into character-offset passages.
-4. **Google Gemini API (`google-genai`, `gemini-2.5-flash`)**: Optional LLM synthesis for multi-agent debate narrative and beginner-friendly English/Hindi summaries (system automatically falls back to deterministic, corpus-grounded synthesis when `GEMINI_API_KEY` is unset).
-5. **Optional Upstox Developer API**: Documented in `.env.example` for personal-use live quotes if desired.
-6. [Equibles](https://equibles.com): stock market data API
+1. [Equibles](https://equibles.com/): stock market data API
+2. **`yfinance` (Yahoo Finance NSE Data)**: Live/delayed NSE equity quotes (`.NS` suffix such as `RELIANCE.NS`, `TCS.NS`, `HDFCBANK.NS`, `INFY.NS`, `ICICIBANK.NS`, `ITC.NS`, `SUNPHARMA.NS`, `TATAMOTORS.NS`) and NIFTY 50 benchmark (`^NSEI`), with 300-second TTL caching and calibrated offline fallback.
+3. **Tier-1 Financial News RSS**: Economic Times / Google News India business RSS feeds (read-only, cited per article URL & timestamp).
+4. **NSE/BSE Corporate Disclosures & RBI MPC Policy Bulletins**: Structured quarterly financial disclosures and macro policy announcements indexed into character-offset passages.
+5. **Google Gemini API (`google-genai`, `gemini-2.5-flash`)**: Optional LLM synthesis for multi-agent debate narrative and beginner-friendly English/Hindi summaries (system automatically falls back to deterministic, corpus-grounded synthesis when `GEMINI_API_KEY` is unset).
+6. **Optional Upstox Developer API**: Documented in `.env.example` for personal-use live quotes if desired.
 
 > **AI Coding Assistant Disclosure (Rule 4.1)**: Built with assistance from Antigravity (Google Deepmind AI coding assistant) for architecture, code generation, and automated verification testing.
 
