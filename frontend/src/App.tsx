@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, FileCheck2, Loader2, RefreshCw, Search } from "lucide-react";
+import { ChevronDown, FileCheck2, History, Loader2, RefreshCw, Search } from "lucide-react";
 import {
   DEFAULT_STOCKS,
   buildFallbackPresets,
@@ -28,6 +28,14 @@ import { CitationDrawer } from "./components/CitationDrawer";
 import { ManipulationShield } from "./components/ManipulationShield";
 import { PortfolioRiskPanel } from "./components/PortfolioRiskPanel";
 import { PlainExplainer } from "./components/PlainExplainer";
+import { HistoryPanel } from "./components/HistoryPanel";
+import {
+  clearHistory,
+  deleteHistoryEntry,
+  loadHistory,
+  saveHistoryEntry,
+  type ResearchHistoryEntry,
+} from "./utils/history";
 
 type ActiveTab = "summary" | "debate" | "safety" | "portfolio";
 
@@ -52,6 +60,8 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
   const [selectedClaimText, setSelectedClaimText] = useState<string | null>(null);
+  const [history, setHistory] = useState<ResearchHistoryEntry[]>(() => loadHistory());
+  const [historyOpen, setHistoryOpen] = useState<boolean>(false);
 
   const loadAnalysis = useCallback(
     async (
@@ -72,6 +82,7 @@ export function App() {
           force_refresh: forceRefresh,
         });
         setAnalysis(res);
+        setHistory(saveHistoryEntry(res));
       } catch (err) {
         setErrorMsg(
           err instanceof Error
@@ -160,6 +171,7 @@ export function App() {
     try {
       const res = await injectShock({ ...payload, risk_profile: riskProfile });
       setAnalysis(res);
+      setHistory(saveHistoryEntry(res));
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -383,15 +395,39 @@ export function App() {
               })}
             </nav>
 
-            <span className="hidden text-[11px] text-zinc-400 sm:inline">
-              Updated {formatTimestamp(analysis.generated_at)}
-            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setHistoryOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+              >
+                <History className="h-3.5 w-3.5" />
+                <span>History ({history.length})</span>
+              </button>
+              <span className="hidden text-[11px] text-zinc-400 sm:inline">
+                Updated {formatTimestamp(analysis.generated_at)}
+              </span>
+            </div>
           </div>
         )}
       </header>
 
       {/* Main Content */}
       <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
+        <HistoryPanel
+          open={historyOpen}
+          entries={history}
+          onClose={() => setHistoryOpen(false)}
+          onSelect={(entry) => {
+            setAnalysis(entry.response);
+            setSelectedTicker(entry.ticker);
+            setTimeframeWeeks(entry.timeframeWeeks);
+            setRiskProfile(entry.riskProfile);
+            setHistoryOpen(false);
+          }}
+          onDelete={(id) => setHistory(deleteHistoryEntry(id))}
+          onClear={() => setHistory(clearHistory())}
+        />
         {errorMsg && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
             <span>
